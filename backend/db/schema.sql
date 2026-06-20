@@ -132,3 +132,24 @@ CREATE TABLE `document_chunk_vectors` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- -----------------------------------------------------------------------------
+-- 6. AI Assistant Logs Table
+-- Stores conversation history between users and the Smart AI Assistant.
+-- -----------------------------------------------------------------------------
+DROP TABLE IF EXISTS `ai_assistant_logs`;
+CREATE TABLE `ai_assistant_logs` (
+    `log_id` INT AUTO_INCREMENT PRIMARY KEY,
+    `user_id` INT NULL,
+    `prompt` TEXT NOT NULL,
+    `response` TEXT NOT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    
+    -- We use SET NULL here so if a user deletes their account, 
+    -- you don't lose the valuable AI training log data.
+    FOREIGN KEY (`user_id`) REFERENCES `users`(`user_id`) ON DELETE SET NULL,
+    
+    INDEX `idx_ai_assistant_logs_user_id` (`user_id`),
+    INDEX `idx_ai_assistant_logs_created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
