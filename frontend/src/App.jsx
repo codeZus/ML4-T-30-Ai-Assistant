@@ -15,6 +15,8 @@ import QuestionDetail from './pages/QuestionDetail/QuestionDetail';
 import PostQuestion from './pages/PostQuestion/PostQuestion';
 import MyQuestions from './pages/MyQuestions/MyQuestions';
 import RagDocuments from './pages/RagDocuments/RagDocuments';
+import AIAssistant from './pages/AI-Assistant/AI-Assistant';
+import 'prismjs/themes/prism-tomorrow.css'; // You can try 'prism-okaidia' or 'prism-funky' too
 
 function App() {
   return (
@@ -64,6 +66,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <RagDocuments />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path='/ai-assistant'
+              element={
+                <ProtectedRoute>
+                  <AIAssistant />
                 </ProtectedRoute>
               }
             />

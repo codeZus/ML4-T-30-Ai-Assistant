@@ -1,14 +1,10 @@
-/**
- * Dashboard: default home after login; question list, quick actions, URL-driven search.
- * Data: `questionService` (keyword `q`, semantic `semantic`, or full list).
- */
-
 import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { SquarePen, Library, BookOpen } from "lucide-react";
 import { questionService } from "../../services/question/question.service.js";
 import { useAuth } from "../../contexts/AuthContext";
 import styles from "./Dashboard.module.css";
+import AIAssistant from "../Ai-Assistant/Ai-Assistant";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -19,41 +15,33 @@ export default function Dashboard() {
     ? `Good to see you, ${firstName}.`
     : "Welcome to the forum.";
 
-  // -----------------------------
-  // STATE MANAGEMENT
-  // -----------------------------
   const [searchParams] = useSearchParams();
   const urlQuery = searchParams.get("q") || "";
   const urlSemantic = searchParams.get("semantic") || "";
   const isSemantic = urlSemantic.length > 0;
 
   const [questions, setQuestions] = useState([]);
-  const [searchMode, setSearchMode] = useState(isSemantic ? "semantic" : "keyword");
+  const [searchMode, setSearchMode] = useState(
+    isSemantic ? "semantic" : "keyword",
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Sync searchMode and query from URL params
   useEffect(() => {
     setSearchMode(isSemantic ? "semantic" : "keyword");
   }, [isSemantic]);
 
-  // -----------------------------
-  // REFACTORED DATA FETCHING LAYER
-  // -----------------------------
   const fetchQuestions = useCallback(
     async (searchQuery = "") => {
       try {
         setLoading(true);
         setError(null);
-
         let data;
         if (searchMode === "keyword") {
           data = await questionService.getQuestions(searchQuery);
         } else {
           data = await questionService.getSemanticQuestions(searchQuery);
         }
-
-        console.log(`${searchMode.toUpperCase()} service fetched data:`, data);
         setQuestions(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error(err);
@@ -74,9 +62,6 @@ export default function Dashboard() {
     fetchQuestions(activeQuery);
   }, [fetchQuestions, urlQuery, urlSemantic, isSemantic]);
 
-  // -----------------------------
-  // STATS CALCULATIONS
-  // -----------------------------
   const safeQuestions = Array.isArray(questions) ? questions : [];
   const totalQuestions = safeQuestions.length;
   const totalReplies = safeQuestions.reduce(
@@ -90,15 +75,16 @@ export default function Dashboard() {
     (q) => q.author?.id === user?.id || q.isUserOwned,
   ).length;
 
-  const renderSnippet = (text) => {
-    if (!text) return "No content available";
-    return text.length > 160 ? `${text.substring(0, 160)}...` : text;
-  };
+  const renderSnippet = (text) =>
+    !text
+      ? "No content available"
+      : text.length > 160
+        ? `${text.substring(0, 160)}...`
+        : text;
 
   const getInitials = (author, fallbackUsername) => {
-    if (author?.firstName && author?.lastName) {
+    if (author?.firstName && author?.lastName)
       return `${author.firstName[0]}${author.lastName[0]}`.toUpperCase();
-    }
     const name =
       fallbackUsername || author?.username || author?.firstName || "NU";
     return name.substring(0, 2).toUpperCase();
@@ -106,7 +92,11 @@ export default function Dashboard() {
 
   return (
     <div className={styles.contentBody}>
-      {/* UPPER WHITE CONTAINER COMPONENT CARD */}
+      {/* AI Assistant Widget positioned fixed to not interfere with layout */}
+      <div className={styles.aiWidgetContainer}>
+        <AIAssistant />
+      </div>
+
       <section className={styles.upperActionHeroCard}>
         <div className={styles.welcomeSection}>
           <span className={styles.breadcrumb}>FORUM HOME</span>
@@ -117,9 +107,11 @@ export default function Dashboard() {
           </p>
         </div>
 
-        {/* QUICK HUD GRID NAVIGATION ACTION CARDS */}
         <div className={styles.quickCardsGrid}>
-          <div className={styles.actionCard} onClick={() => navigate("/questions/ask")}>
+          <div
+            className={styles.actionCard}
+            onClick={() => navigate("/questions/ask")}
+          >
             <div className={`${styles.cardIcon} ${styles.iconOrange}`}>
               <SquarePen size={20} />
             </div>
@@ -128,7 +120,6 @@ export default function Dashboard() {
               <p>Share context, errors, and what you already tried</p>
             </div>
           </div>
-
           <div
             className={styles.actionCard}
             onClick={() => navigate("/my-questions")}
@@ -142,7 +133,6 @@ export default function Dashboard() {
               <p>Filtered list of threads you authored</p>
             </div>
           </div>
-
           <div
             className={styles.actionCard}
             onClick={() => navigate("/rag-documents")}
@@ -160,7 +150,6 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* FIGURES STRIP BANNER ROW */}
         <div className={styles.figuresSectionBlock}>
           <p className={styles.sectionCaption}>
             Figures below describe the newest threads in this feed (up to 100
@@ -187,7 +176,6 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* LOWER DISCUSSION STREAM TIMELINE CONTAINER */}
       <section className={styles.discussionFeedContainer}>
         <div className={styles.feedHeader}>
           <div>
@@ -217,31 +205,19 @@ export default function Dashboard() {
               {safeQuestions.map((q) => {
                 const isUserOwnedThread =
                   q.author?.id === user?.id || q.isUserOwned;
-
                 return (
                   <div
                     key={q.questionHash || q.id}
-                    className={`${styles.feedItemCardRow} ${
-                      isUserOwnedThread
-                        ? styles.feedItemCardUserOwned
-                        : styles.rowCardStandardHover
-                    }`}
+                    className={`${styles.feedItemCardRow} ${isUserOwnedThread ? styles.feedItemCardUserOwned : styles.rowCardStandardHover}`}
                     onClick={() =>
                       navigate(`/question/${q.questionHash || q.id}`)
                     }
                   >
-                    {/* Circle Avatar initials */}
                     <div
-                      className={`${styles.avatar} ${
-                        isUserOwnedThread
-                          ? styles.feedAvatarBlue
-                          : styles.feedAvatarGreen
-                      }`}
+                      className={`${styles.avatar} ${isUserOwnedThread ? styles.feedAvatarBlue : styles.feedAvatarGreen}`}
                     >
                       {getInitials(q.author, q.authorUsername)}
                     </div>
-
-                    {/* Primary Text Segments */}
                     <div className={styles.feedItemTextContentColumn}>
                       <div className={styles.feedItemHeadlineFlexRow}>
                         <h4>{q.title}</h4>
@@ -251,12 +227,9 @@ export default function Dashboard() {
                           </span>
                         )}
                       </div>
-
                       <p className={styles.feedItemTruncatedDescription}>
                         {renderSnippet(q.content || q.description)}
                       </p>
-
-                      {/* Sub Badges metadata line */}
                       <div className={styles.feedItemMetricsFooterRow}>
                         <span className={styles.feedItemFooterMetricItem}>
                           <i className="fa-regular fa-comment"></i>{" "}

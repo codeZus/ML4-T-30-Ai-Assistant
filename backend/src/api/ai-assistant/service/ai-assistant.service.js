@@ -7,7 +7,9 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 // --- Helper: Generate Embedding for the Question ---
 const generateQueryEmbedding = async (text) => {
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-embedding-001" });
+    const model = genAI.getGenerativeModel({
+      model: process.env.GEMINI_EMBEDDING_MODEL || "text-embedding-004",
+    });
     const result = await model.embedContent({
       content: { parts: [{ text }] },
       taskType: "RETRIEVAL_QUERY", // Optimized for user queries
@@ -55,7 +57,6 @@ const getRelevantContext = async (userId, question, limit = 3) => {
   // Calculate similarity score for each chunk
   const scoredChunks = chunks.map((chunk) => {
     // Parse the JSON stringified embedding back into a JS array
-    // (Depending on your MySQL driver, it might already be an object. If so, remove JSON.parse)
     const dbVector =
       typeof chunk.embedding === "string"
         ? JSON.parse(chunk.embedding)
@@ -89,13 +90,14 @@ export const generateAssistantResponseService = async (
     const contextText = await getRelevantContext(userId, question, 3);
 
     // 2. Format the frontend history array into Gemini's expected format
+    // Gemini strictly requires roles to be either 'user' or 'model'
     const formattedHistory = history.map((msg) => ({
       role: msg.role === "ai" ? "model" : "user",
       parts: [{ text: msg.content }],
     }));
 
     // 3. Define the Persona and inject the retrieved user-specific context
-    const systemInstruction = `You are the Evangadi AI Forum Assistant, a highly skilled and polite programming expert. 
+    const systemInstructionText = `You are the Evangadi AI Forum Assistant, a highly skilled and polite programming expert. 
     Format your answers using Markdown for readability. Do not hallucinate code.
     
     Below is extracted context from the user's private knowledge base (PDF library). 
@@ -105,18 +107,22 @@ export const generateAssistantResponseService = async (
     KNOWLEDGE BASE CONTEXT:
     ${contextText ? contextText : "No relevant documents found for this query."}`;
 
-    // 4. Initialize the chat session with the fast flash model
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-    const chat = model.startChat({
-      history: formattedHistory,
-      systemInstruction: { parts: [{ text: systemInstruction }] },
+    // 4. Initialize the generative model WITH the system instruction included here
+    const model = genAI.getGenerativeModel({
+      model: "gemini-2.5-flash", 
+      systemInstruction: systemInstructionText,
     });
 
-    // 5. Send the new question to the model
+    // 5. Start the chat with ONLY the message history
+    const chat = model.startChat({
+      history: formattedHistory,
+    });
+
+    // 6. Send the new question to the model
     const result = await chat.sendMessage(question);
     const responseText = result.response.text();
 
-    // 6. Log the interaction to the database for future analytics/review
+    // 7. Log the interaction to the database (Executes safely since the table exists)
     if (userId) {
       await safeExecute(
         "INSERT INTO ai_assistant_logs (user_id, prompt, response) VALUES (?, ?, ?)",
